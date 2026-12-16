@@ -52,7 +52,7 @@ defmodule PolymorphicEmbed.MixProject do
 
   defp deps do
     [
-      {:ecto, "~> 3.12"},
+      {:ecto, "~> 3.15"},
       {:jason, "~> 1.4"},
       {:attrs, "~> 0.6"},
       {:phoenix_html, "~> 4.1", optional: true},
