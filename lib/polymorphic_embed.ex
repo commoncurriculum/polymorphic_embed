@@ -64,7 +64,7 @@ defmodule PolymorphicEmbed do
   end
 
   @impl true
-  def type(_params), do: :map
+  def type(_params), do: {:map, :any}
 
   @impl true
   def init(opts) do
@@ -482,7 +482,7 @@ defmodule PolymorphicEmbed do
   def load(data, loader, params) when is_binary(data),
     do: do_load(Jason.decode!(data), loader, params)
 
-  def do_load(data, _loader, field_opts) do
+  def do_load(data, loader, field_opts) do
     %{
       types_metadata: types_metadata,
       type_field_name: type_field_name
@@ -510,7 +510,7 @@ defmodule PolymorphicEmbed do
         end
 
       module when is_atom(module) ->
-        {:ok, Ecto.embedded_load(module, data, :json)}
+        {:ok, Ecto.embedded_load(module, data, loader)}
     end
   end
 
@@ -539,18 +539,21 @@ defmodule PolymorphicEmbed do
 
     map =
       struct
-      |> map_from_struct()
+      |> Ecto.embedded_dump(dumper)
       # use the atom instead of string form for mongodb
       |> Map.put(type_field_name, do_get_polymorphic_type(module, types_metadata))
+      |> string_keys()
 
     dumper.(:map, map)
   end
 
   def dump(nil, dumper, _params), do: dumper.(:map, nil)
 
-  defp map_from_struct(struct) do
-    Ecto.embedded_dump(struct, :json)
-  end
+  defp string_keys(map) when is_map(map) and not is_struct(map),
+    do: Map.new(map, fn {key, value} -> {to_string(key), string_keys(value)} end)
+
+  defp string_keys(list) when is_list(list), do: Enum.map(list, &string_keys/1)
+  defp string_keys(value), do: value
 
   def get_polymorphic_module(schema, field, type_or_data) do
     %{types_metadata: types_metadata, type_field_name: type_field_name} =
